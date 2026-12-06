@@ -1,3 +1,4 @@
+import argparse
 import csv
 from dataclasses import dataclass
 from datetime import date
@@ -90,6 +91,61 @@ def build_plan(tasks: list[Task], start: date, daily_limit: int) -> StudyPlan:
             plan.unscheduled.append((task, remaining_hours))
 
     return plan
+
+def render_report(plan: StudyPlan) -> str:
+    lines = ["# Учебный план", "", "## Расписание"]
+
+    if not plan.entries:
+        lines.append("Задач в расписании нет.")
+
+    current_day = None
+    for entry in plan.entries:
+        if entry.day != current_day:
+            current_day = entry.day
+            lines.extend(["", f"### {current_day:%d.%m.%Y}", ""])
+        lines.append(f"- {entry.task.title} — {entry.hours} ч.")
+
+    lines.extend(["", "## Просроченные задачи", ""])
+    if plan.overdue:
+        for task in plan.overdue:
+            lines.append(f"- {task.title} — срок {task.deadline:%d.%m.%Y}")
+    else:
+        lines.append("Просроченных задач нет.")
+
+    lines.extend(["", "## Часы, которые не поместились до дедлайна", ""])
+    if plan.unscheduled:
+        for task, hours in plan.unscheduled:
+            lines.append(f"- {task.title} — осталось {hours} ч.")
+    else:
+        lines.append("Все непросроченные задачи поместились в расписание.")
+
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Составляет учебный план из CSV.")
+    parser.add_argument("csv_file", type=Path, help="Путь к CSV с задачами")
+    parser.add_argument("--start", required=True, type=date.fromisoformat,
+                        help="Дата начала плана в формате ГГГГ-ММ-ДД")
+    parser.add_argument("--daily-limit", type=int, default=2,
+                        help="Лимит часов в день, по умолчанию 2")
+    parser.add_argument("--output", type=Path, default=Path("report.md"),
+                        help="Путь к отчёту, по умолчанию report.md")
+    args = parser.parse_args()
+
+    try:
+        tasks = load_tasks(args.csv_file)
+        plan = build_plan(tasks, args.start, args.daily_limit)
+        args.output.write_text(render_report(plan), encoding="utf-8")
+    except (OSError, ValueError, csv.Error) as error:
+        parser.exit(1, f"Ошибка: {error}\n")
+
+    print(f"Отчёт сохранён в {args.output}")
+
+
+if __name__ == "__main__":
+    main()
+
 
 
 
