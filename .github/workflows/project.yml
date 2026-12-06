@@ -1,0 +1,32 @@
+name: Project CI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Сформировать учебный план
+        run: >
+          python planner.py examples/tasks.csv
+          --start 2026-12-07 --daily-limit 2 --output report.md
+
+      - name: Сохранить отчёт
+        uses: actions/upload-artifact@v7
+        with:
+          name: study-plan-report
+          path: report.md
+          if-no-files-found: error
